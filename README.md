@@ -1,149 +1,51 @@
-# Data Analytics for Digital Health - Analysis of Hospitalized Patients
+# Cardiac patients: clustering and classification, tabular and ECG
 
-**University of Pisa** - Department of Computer Science  
-**Course:** Data Analytics for Digital Health  
-**Academic Year:** 2025/2026
+Course project, *Data Analytics for Digital Health*, Department of Computer Science, University of Pisa, 2025/2026 (exchange semester). Group project of two: Alexander Mittet and Dominik Garstenauer. Supervisors: Prof. Anna Monreale and Prof. Francesca Naretto. Full report: [`submission/DM_Report_2.pdf`](submission/DM_Report_2.pdf).
 
-**Authors:** Alexander Mittet, Dominik Garstenauer  
-**Supervisors:** Prof. Anna Monreale, Prof. Francesca Naretto
+## Results
 
----
+| Task | Method | Result |
+|---|---|---|
+| Clustering, tabular | K-means (k=2) | silhouette 0.635 |
+| | DBSCAN (eps=6.14) | silhouette 0.868, noise points flagged as outliers, so not directly comparable |
+| | Hierarchical Ward (k=3) | silhouette 0.64 |
+| Classification, tabular (ischemic vs. non-ischemic) | Gradient Boosting | ROC-AUC 0.930, balanced accuracy 0.860 |
+| | Random Forest | AUC 0.924 |
+| Clustering, ECG | K-means (k=5), Ward | silhouette 0.210, 0.231 |
+| Classification, ECG (1,184 patients, 96 features: PAA, SAX, DFT, HRV) | Shapelet classifier, the best of those tried | F1 0.576, recall 0.661 |
 
-## Project Overview
+Main predictors in the tabular model: heart failure (`has_hf`), total procedures, valvular disease.
 
-This project performs comprehensive data mining and machine learning analysis on a cardiovascular patient cohort. The work covers the full data science pipeline: from data understanding and preprocessing, through unsupervised clustering, to supervised classification—applied to both tabular clinical data and ECG time series signals.
+## How to read the weak rows
 
-## Dataset
+The ECG results are modest. Clustering silhouettes are low, consistent with continuous physiology rather than discrete phenotypes. For classification, we interpret the result as global approximation features missing subtle ST and T-wave changes.
 
-The analysis is based on four medical datasets comprising **4,864 hospitalized cardiac patients**:
+![PAA approximation of an ECG](tex/plots/3.1_paa_approximation.jpg)
+![Tree-based feature importance](tex/plots/4_classification_30_0.png)
+![Top shapelets](tex/plots/6.tsc_top_shapelets_visualization.jpg)
 
-- **Heart Diagnoses** (4,864 × 25) - Patient demographics, ICD codes, clinical notes
-- **Laboratory Events** (978,503 × 14) - Lab test results (glucose, potassium, creatinine, etc.)
-- **Microbiology Events** (15,587 × 14) - Culture results, antibiotic sensitivity
-- **Procedure Codes** (14,497 × 6) - Cardiovascular interventions (angiography, angioplasty)
+## The data and the pipeline
 
-## Methods and Results
+Four linked tables on 4,864 cardiac patients: diagnoses and clinical notes (4,864 x 25), laboratory events (978,503 x 14), microbiology events (15,587 x 14) and procedure codes (14,497 x 6), plus 1,786 ECG Lead II recordings (5,000 samples at 500 Hz).
 
-### 1. Data Understanding and Preparation
+- Tabular: cleaned non-standard missing values, merged the tables into one patient profile on the patient and admission identifiers, engineered 11 composite clinical features (for example a metabolic stress index, renal injury score, hematologic stability score and procedure density).
+- ECG: band-pass (0.5 to 40 Hz) and notch filtering, z-normalisation, detrending, Piecewise Aggregate Approximation (PAA).
 
-- Cleaned non-standard missing values and standardized data types across all datasets
-- Merged datasets into unified patient profiles using (`subject_id`, `hadm_id`) keys
-- Engineered 11 composite clinical features including:
-  - Metabolic Stress Index, Renal Injury Score, Oxygenation Dysfunction Index
-  - Inflammation/Liver Stress Index, Hematologic Stability Score
-  - Micro Resistance Score, Procedure Density
+## Provenance
 
-### 2. Clustering Analysis (Tabular Data)
+Group project of two. Used, not built: scikit-learn, XGBoost, tslearn (shapelets, SAX), scipy signal filters. No custom models. Written in Python with pandas, NumPy, SciPy, UMAP, matplotlib, seaborn, Jupyter and LaTeX.
 
-Applied three clustering algorithms to identify patient phenotypes:
+## Run
 
-- **K-means** (k=2): Silhouette 0.635, identified high-severity vs. baseline patients
-- **DBSCAN** (eps=6.14): Silhouette 0.868, best separation with outlier detection
-- **Hierarchical** (Ward, k=3): Silhouette 0.64, granular severity spectrum
-
-**Result:** DBSCAN achieved the best cluster quality, identifying clinically distinct patient subgroups.
-
-### 3. Classification Analysis (Tabular Data)
-
-Binary classification of ischemic vs. non-ischemic cardiovascular conditions:
-
-- **Best Model:** Gradient Boosting (ROC-AUC = 0.930, Balanced Accuracy = 0.860)
-- **Key Predictors:** `has_hf` (heart failure), `total_procedures`, `has_valvular`
-- Other models evaluated: Logistic Regression, KNN, SVM, Decision Tree, Random Forest
-
-### 4. Time Series Preprocessing
-
-Processed **1,786 ECG Lead II recordings** (5,000 samples each at 500 Hz):
-
-- Applied bandpass filtering (0.5–40 Hz) and notch filtering (60 Hz)
-- Z-normalization and linear trend removal
-- Piecewise Aggregate Approximation (PAA) for dimensionality reduction
-
-### 5. Time Series Clustering
-
-Clustered ECG signals using PAA features:
-
-- **K-means** (k=5): Silhouette 0.210
-- **Hierarchical** (Ward): Silhouette 0.231
-- **DBSCAN**: 27 clusters + 168 noise points
-
-**Finding:** Lower silhouette scores compared to tabular clustering indicate ECG patterns represent continuous physiological processes rather than discrete clinical phenotypes.
-
-### 6. Time Series Classification
-
-Binary ischemic/non-ischemic classification on ECG data (1,184 patients):
-
-- Features: PAA (30), SAX (30), DFT (30), HRV (6) = 96 total features
-- **Best Model:** Shapelet classifier (F1 = 0.576, Recall = 0.661)
-- Modest performance suggests global approximation features may not capture subtle ST-segment and T-wave changes indicative of ischemia
-
----
-
-## Key Visualizations
-
-### Piecewise Aggregate Approximation (PAA)
-
-PAA compresses each 5,000-sample ECG signal into representative segments while preserving overall morphology for efficient clustering.
-
-![PAA Approximation](tex/plots/3.1_paa_approximation.jpg)
-
-### Classification: Tree-Based Feature Importance
-
-`has_hf` (heart failure) emerges as the dominant predictor across Decision Tree, Random Forest, and Gradient Boosting models.
-
-![Tree Feature Importance](tex/plots/4_classification_30_0.png)
-
-### Time Series Clustering: KMeans Cluster Profiles
-
-KMeans clustering on PAA features reveals distinct ECG temporal patterns across 5 clusters.
-
-![KMeans Cluster Profiles](tex/plots/5.2_kmeans_cluster_profiles.jpg)
-
-### Time Series Classification: Model Comparison
-
-Comparison of classification performance metrics across all models. Shapelet, SVM, and ensemble methods outperform the linear baseline.
-
-![TS Classification Metrics](tex/plots/6.tsc_metrics_comparison.jpg)
-
-### Shapelet Feature Importance
-
-The Shapelet classifier achieves the best F1-score by capturing local discriminative patterns in the ECG signals.
-
-![Shapelet Feature Importance](tex/plots/6.tsc_shapelet_feature_importances.jpg)
-
-### Top Shapelets Visualization
-
-Visualization of the most discriminative shapelets, likely corresponding to QRS complexes and ST segments altered in ischemic conditions.
-
-![Top Shapelets](tex/plots/6.tsc_top_shapelets_visualization.jpg)
-
----
-
-## Repository Structure
-
-```
-├── code/                    # Jupyter notebooks for analysis
-├── Data/                    # Processed CSV files and patient profiles
-├── plots/                   # Generated visualizations
-├── submission/              # Final submission notebooks
-├── tex/                     # LaTeX report source files
-│   ├── main.tex
-│   ├── plots/               # Report figures
-│   └── chapters/            # Individual chapter .tex files
-└── requirements.txt         # Python dependencies
+```bash
+pip install -r requirements.txt            # or: conda env create -f etc/environment.yml
+jupyter notebook code/
 ```
 
-## Key Findings
+Order: `1.1 df*`, `1.2_create_patient_profile`, `2.1` to `2.4` (clustering), `3.1_timeseries_v2`, `4_classification`, `5-ts-clustering_v2`, `6-ts_2.0 version`. The source data and raw ECG recordings are not distributed with this repo, so a clean clone cannot re-run the notebooks.
 
-1. **Tabular clustering** successfully identifies clinically meaningful patient phenotypes based on multi-organ dysfunction indices
-2. **Tabular classification** achieves strong predictive performance (AUC > 0.93) for ischemic heart disease
-3. **ECG time series** exhibit continuous variation rather than discrete clusters, suggesting PAA-based features capture general cardiac activity rather than specific disease states
-4. **Shapelet-based methods** show promise for ECG classification by capturing local discriminative patterns
+```
+code/   plots/   tex/   submission/   etc/
+```
 
-## Technologies
-
-- Python 3.x
-- pandas, numpy, scipy
-- scikit-learn, XGBoost
-- matplotlib, seaborn
-- LaTeX (report)
+Exchange semester at the University of Pisa, autumn 2025, as part of the MSc in Computer Science (Machine Learning & Data Science), University of Copenhagen.
